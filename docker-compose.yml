@@ -1,0 +1,62 @@
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    command: ["--log-bin-trust-function-creators=1", "--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-change_me_root}
+      MYSQL_DATABASE: hms
+      MYSQL_USER: ${DB_USER:-hms}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-hms_password}
+      TZ: Asia/Colombo
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:mysql://db:3306/hms?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Colombo
+      DB_USER: ${DB_USER:-hms}
+      DB_PASSWORD: ${DB_PASSWORD:-hms_password}
+      JWT_SECRET: ${JWT_SECRET:-change_me_to_a_long_random_secret_of_at_least_32_chars}
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
+      TZ: Asia/Colombo
+    ports:
+      - "${PORT:-8080}:8080"
+    volumes:
+      - uploads:/app/data
+
+  # Daily database dump into ./backups, keeps the last 14
+  backup:
+    image: mysql:8.4
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      MYSQL_PWD: ${DB_PASSWORD:-hms_password}
+      DB_USER: ${DB_USER:-hms}
+    volumes:
+      - ./backups:/backups
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          f=/backups/hms_$$(date +%Y-%m-%d_%H%M).sql.gz
+          mysqldump -h db -u "$$DB_USER" --single-transaction --routines --triggers --no-tablespaces hms | gzip > "$$f" && echo "backup $$f"
+          ls -1t /backups/hms_*.sql.gz | tail -n +15 | xargs -r rm -f
+          sleep 86400
+        done
+
+volumes:
+  db_data:
+  uploads:

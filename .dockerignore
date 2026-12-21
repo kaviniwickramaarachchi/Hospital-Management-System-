@@ -1,0 +1,10 @@
+backend/target
+backend/data
+frontend/build
+frontend/.dart_tool
+backups
+.env
+dist
+backup_*.sql
+.idea
+.git

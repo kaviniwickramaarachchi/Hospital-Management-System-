@@ -1,0 +1,22 @@
+backend/target/
+backend/data/
+backend/src/main/resources/static/
+frontend/build/
+frontend/.dart_tool/
+backups/
+.env
+*.log
+# Never push database dumps, built jars or IDE files to GitHub
+*.sql.gz
+backup_*.sql
+dist/
+.idea/
+.run/
+backup_run_configs/
+frontend/android/local.properties
+*.sql.bak
+*.jar
+# Only README files are published
+*.md
+!README.md
+!frontend/README.md
